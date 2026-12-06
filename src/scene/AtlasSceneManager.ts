@@ -153,6 +153,7 @@ export class AtlasSceneManager {
   private animId = 0;
   private resizeObserver: ResizeObserver;
   private disposed = false;
+  private paused = false;
 
   constructor(container: HTMLElement, callbacks: SceneCallbacks) {
     this.container = container;
@@ -200,6 +201,7 @@ export class AtlasSceneManager {
     this.scene.add(this.anatomyRoot);
 
     const dom = this.renderer.domElement;
+    dom.style.touchAction = 'none';
     dom.addEventListener('pointerdown', this.handlePointerDown);
     dom.addEventListener('pointermove', this.handlePointerMove);
     dom.addEventListener('pointerup', this.handlePointerUp);
@@ -216,9 +218,10 @@ export class AtlasSceneManager {
     this.callbacks.onLoadStateChange('loading');
     const loader = new GLTFLoader();
     try {
+      const base = import.meta.env.BASE_URL || '/';
       const [skelGltf, muscGltf] = await Promise.all([
-        loader.loadAsync('/models/skeleton.glb'),
-        loader.loadAsync('/models/muscles.glb'),
+        loader.loadAsync(`${base}models/skeleton.glb`),
+        loader.loadAsync(`${base}models/muscles.glb`),
       ]);
       if (this.disposed) return;
 
@@ -364,6 +367,14 @@ export class AtlasSceneManager {
 
   public setRepPhase(t: number): void {
     this.repPhase = t;
+  }
+
+  public setPaused(paused: boolean): void {
+    this.paused = paused;
+    if (!paused) {
+      this.clock.getDelta();
+      this.handleResize();
+    }
   }
 
   public setLayers(next: LayerVisibilityConfig): void {
@@ -670,6 +681,13 @@ export class AtlasSceneManager {
   };
 
   private handlePointerMove = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') {
+      if (this.hoveredStructureId !== null) {
+        this.hoveredStructureId = null;
+        this.callbacks.onHoverStructure(null);
+      }
+      return;
+    }
     const rec = this.pickStructureAt(e.clientX, e.clientY);
     const nextHoverId = rec ? rec.id : null;
     if (nextHoverId !== this.hoveredStructureId) {
@@ -697,7 +715,8 @@ export class AtlasSceneManager {
       e.clientX - this.pointerDownPos.x,
       e.clientY - this.pointerDownPos.y
     );
-    if (dist > 6) return; // Dragging camera, not a click
+    const maxTapMove = e.pointerType === 'touch' ? 14 : 6;
+    if (dist > maxTapMove) return; // Dragging camera, not a click
 
     const rec = this.pickStructureAt(e.clientX, e.clientY);
     if (!rec) return;
@@ -723,6 +742,7 @@ export class AtlasSceneManager {
   private animate = (): void => {
     if (this.disposed) return;
     this.animId = requestAnimationFrame(this.animate);
+    if (this.paused) return;
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const elapsed = this.clock.getElapsedTime();
 

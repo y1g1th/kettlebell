@@ -2,6 +2,22 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #050811;
+    color: #f8fafc;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+}
+
 /* Custom sleek dark scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
@@ -16,4 +32,12 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(249, 115, 22, 0.75);
+}
+
+/* Safe area padding for Android status / gesture navigation bars */
+.safe-pt {
+  padding-top: env(safe-area-inset-top);
+}
+.safe-pb {
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
 }

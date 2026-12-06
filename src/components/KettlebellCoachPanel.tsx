@@ -15,11 +15,13 @@ import {
   AnatomyStructureRecord,
   KettlebellExercise,
   MuscleGroupRecord,
+  UserAthleteProfile,
   WorkoutItem,
 } from '../types/atlas';
 import { ANATOMY_STRUCTURES } from '../data/generatedAnatomyManifest';
 import { getExercisesForMuscleGroup } from '../data/kettlebellExercises';
 import { MUSCLE_GROUP_MAP } from '../data/muscleGroups';
+import { recommendWeightForExercise } from '../data/progressionEngine';
 import { KettlebellMotionStage } from './KettlebellMotionStage';
 
 interface KettlebellCoachPanelProps {
@@ -28,6 +30,9 @@ interface KettlebellCoachPanelProps {
   isolatedStructureId: string | null;
   activeExercise: KettlebellExercise;
   workoutItems: WorkoutItem[];
+  profile: UserAthleteProfile;
+  isMobileFullWidth?: boolean;
+  motionPaused?: boolean;
   onSelectExercise: (ex: KettlebellExercise, jumpToCoach?: boolean) => void;
   onAddToWorkout: (ex: KettlebellExercise) => void;
   onIsolateStructure: (structureId: string | null) => void;
@@ -60,6 +65,9 @@ export const KettlebellCoachPanel: React.FC<KettlebellCoachPanelProps> = ({
   isolatedStructureId,
   activeExercise,
   workoutItems,
+  profile,
+  isMobileFullWidth = false,
+  motionPaused = false,
   onSelectExercise,
   onAddToWorkout,
   onIsolateStructure,
@@ -72,9 +80,14 @@ export const KettlebellCoachPanel: React.FC<KettlebellCoachPanelProps> = ({
   const exercises = getExercisesForMuscleGroup(group.id);
   const groupStructures = ANATOMY_STRUCTURES.filter((s) => s.groupId === group.id);
   const inWorkoutSet = new Set(workoutItems.map((i) => i.exerciseId));
+  const personalRec = recommendWeightForExercise(activeExercise, profile);
 
   return (
-    <aside className="z-20 w-80 lg:w-[430px] shrink-0 bg-slate-950/90 backdrop-blur-xl border-l border-slate-800/80 flex flex-col h-full overflow-hidden">
+    <aside
+      className={`z-20 shrink-0 bg-slate-950/90 backdrop-blur-xl border-l border-slate-800/80 flex flex-col h-full overflow-hidden ${
+        isMobileFullWidth ? 'w-full border-l-0' : 'w-80 lg:w-[430px]'
+      }`}
+    >
       {/* Muscle Group Identity Header */}
       <div className="p-4 border-b border-slate-800/80 bg-gradient-to-b from-slate-900/95 to-slate-950/50 space-y-2">
         <div className="flex items-center justify-between gap-2">
@@ -300,10 +313,16 @@ export const KettlebellCoachPanel: React.FC<KettlebellCoachPanelProps> = ({
             </div>
 
             {/* Embedded 3D Motion Demonstrator */}
+            <div className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between text-xs">
+              <span className="text-amber-200 font-semibold">Odan İçin Önerilen Ağırlık:</span>
+              <span className="font-black text-amber-300">{personalRec.labelTr}</span>
+            </div>
             <KettlebellMotionStage
               exercise={activeExercise}
               onPhaseChange={onRepPhaseChange}
               onExpandModal={() => setMotionModalOpen(true)}
+              paused={motionPaused || motionModalOpen}
+              compact={isMobileFullWidth}
             />
 
             {/* Weights & Set/Rep Prescriptions */}

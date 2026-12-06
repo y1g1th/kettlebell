@@ -3,3 +3,7 @@ dist/
 .cache_upstream/
 *.tsbuildinfo
 .DS_Store
+android/local.properties
+android/app/build/
+android/.gradle/
+*.jks

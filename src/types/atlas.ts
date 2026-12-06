@@ -160,3 +160,51 @@ export interface LayerVisibilityConfig {
   clipAxis: ClipAxis;
   clipPosition: number;
 }
+
+export type AthleteLevel = 'beginner' | 'intermediate' | 'advanced';
+
+export type TrainingGoal = 'strength' | 'conditioning' | 'posture_armor' | 'all_around';
+
+export type RpeFeedback = 'easy' | 'ideal' | 'hard';
+
+export type MobileTabId = 'atlas' | 'coach' | 'room_workout' | 'progress';
+
+export interface UserAthleteProfile {
+  ownedWeightsKg: number[];
+  level: AthleteLevel;
+  goal: TrainingGoal;
+  preferredDurationMin: 15 | 25 | 35;
+  includeWarmup: boolean;
+}
+
+export interface CompletedWorkoutLog {
+  id: string;
+  dateIso: string;
+  dateKey: string;
+  titleTr: string;
+  durationMin: number;
+  totalVolumeKg: number;
+  totalSets: number;
+  rpe: RpeFeedback;
+  muscleGroupsHit: MuscleGroupId[];
+  progressionNoteTr: string;
+}
+
+export interface ProgressionState {
+  xp: number;
+  completedLogs: CompletedWorkoutLog[];
+  exerciseRepBonus: Record<string, number>;
+}
+
+export interface CouncilPersona {
+  id: string;
+  name: string;
+  title: string;
+  specialty: string;
+  avatarCode: string;
+  accentColor: string;
+  keyDecisions: string[];
+  roomTipTr: string;
+  architecturalImpact: string;
+}
+

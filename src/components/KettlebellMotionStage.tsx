@@ -15,6 +15,8 @@ interface KettlebellMotionStageProps {
   onPhaseChange?: (t: number) => void;
   onExpandModal?: () => void;
   tall?: boolean;
+  paused?: boolean;
+  compact?: boolean;
 }
 
 type DemoCameraAngle = 'studio' | 'side' | 'front';
@@ -869,6 +871,8 @@ export const KettlebellMotionStage: React.FC<KettlebellMotionStageProps> = ({
   onPhaseChange,
   onExpandModal,
   tall = false,
+  paused = false,
+  compact = false,
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(true);
@@ -878,6 +882,7 @@ export const KettlebellMotionStage: React.FC<KettlebellMotionStageProps> = ({
 
   const playingRef = useRef(playing);
   const slowMoRef = useRef(slowMo);
+  const pausedPropRef = useRef(paused);
   const phaseRef = useRef(phaseT);
   const exerciseRef = useRef(exercise);
   const camAngleRef = useRef(camAngle);
@@ -888,6 +893,7 @@ export const KettlebellMotionStage: React.FC<KettlebellMotionStageProps> = ({
 
   playingRef.current = playing;
   slowMoRef.current = slowMo;
+  pausedPropRef.current = paused;
   exerciseRef.current = exercise;
   camAngleRef.current = camAngle;
 
@@ -920,6 +926,7 @@ export const KettlebellMotionStage: React.FC<KettlebellMotionStageProps> = ({
     renderer.setSize(w, h);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
+    renderer.domElement.style.touchAction = 'none';
     el.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -981,6 +988,8 @@ export const KettlebellMotionStage: React.FC<KettlebellMotionStageProps> = ({
       raf = requestAnimationFrame(loop);
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
+
+      if (pausedPropRef.current) return;
 
       if (playingRef.current) {
         const speed = slowMoRef.current ? 0.14 : 0.34;
@@ -1077,7 +1086,11 @@ export const KettlebellMotionStage: React.FC<KettlebellMotionStageProps> = ({
   return (
     <div className="rounded-xl border border-slate-800/90 bg-slate-950/90 overflow-hidden shadow-xl">
       {/* Stage Canvas */}
-      <div className={`relative w-full ${tall ? 'h-[430px]' : 'h-[260px]'}`}>
+      <div
+        className={`relative w-full ${
+          tall ? 'h-[380px] sm:h-[430px]' : compact ? 'h-[225px]' : 'h-[260px]'
+        }`}
+      >
         <div ref={mountRef} className="w-full h-full" />
 
         {/* Top Badges */}
