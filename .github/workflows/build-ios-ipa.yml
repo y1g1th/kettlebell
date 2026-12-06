@@ -1,0 +1,50 @@
+name: Build iOS IPA (Iron-Atlas-3D)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-ios-ipa:
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install npm dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build web bundle
+        run: npm run build
+
+      - name: Sync Capacitor iOS project
+        run: npx cap sync ios
+
+      - name: Build unsigned Release App for iPhone (iphoneos)
+        run: |
+          if [ -d "ios/App/App.xcworkspace" ]; then
+            xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath ios/build CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO clean build
+          else
+            xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath ios/build CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO clean build
+          fi
+
+      - name: Package IPA for Sideloadly / AltStore
+        run: |
+          mkdir -p ios/ipa_staging/Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/App.app ios/ipa_staging/Payload/
+          cd ios/ipa_staging
+          zip -r ../../Iron-Atlas-3D-iOS.ipa Payload
+
+      - name: Upload Iron-Atlas-3D-iOS.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Iron-Atlas-3D-iOS
+          path: Iron-Atlas-3D-iOS.ipa
+          retention-days: 90

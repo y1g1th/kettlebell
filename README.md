@@ -4,28 +4,26 @@
 
 ---
 
-## 1. iPhone’a Kurulum (20 Saniyede Tam Ekran Uygulama)
+## 1. Kalıcı WhatsApp / İnternet Linki ile iPhone’a Gönderme (GitHub Pages)
 
+- **Kalıcı HTTPS Linki:** **`https://y1g1th.github.io/kettlebell-anatomy-atlas/`**
+- Bu linki WhatsApp’tan paylaştığınızda herkes doğrudan iPhone’unda açabilir; Safari’de **Paylaş (`↑`) → "Ana Ekrana Ekle"** ile tam ekran uygulama ikonu olarak kaydedip **çevrimdışı** kullanabilir.
+- **Yayına Alma (2 Adım):**
+  1. **GitHub Desktop**’ta **Publish repository** butonuna basın (*"Keep this code private"* kutusunun **işaretsiz** olduğundan emin olun).
+  2. GitHub depo sayfasında **Settings → Pages → Build and deployment → Source** altından **GitHub Actions** seçin (~30–45 sn içinde [`.github/workflows/deploy-iphone-pwa.yml`](./.github/workflows/deploy-iphone-pwa.yml) yayını açar).
+
+---
+
+## 2. Aynı Wi-Fi Üzerinden Hızlı iPhone Kurulumu
 1. Bilgisayarınız ile iPhone’unuzu aynı Wi-Fi ağına bağlayın.
-2. Proje klasöründeki **[`IPHONE_KURULUM.bat`](./IPHONE_KURULUM.bat)** dosyasına çift tıklayın (bilgisayarda QR kodu penceresi açılır).
-3. iPhone’unuzun **Kamera** uygulamasıyla ekrandaki QR kodu okutup bağlantıyı Safari’de açın.
-4. Safari alt çubuğundan **Paylaş (`↑`) → "Ana Ekrana Ekle"** seçeneğine dokunun.
-   - Uygulama iPhone ana ekranınıza özel Kettlebell ikonuyla eklenir, tarayıcı çubukları olmadan **tam ekran** açılır, Dynamic Island / güvenli alanlara uyum sağlar, sesi kilit açar, antrenman boyunca ekranı açık tutar ve **Service Worker (`sw.js`)** ile 3B anatomi modellerini çevrimdışı önbelleğe alır.
-
-### Native Xcode Projesi (`ios/`) & Otomatik `.ipa` (macOS / Sideloadly / GitHub Actions)
-- Proje içinde **Capacitor 6 Native iOS projesi** ([`ios/App/App.xcodeproj`](./ios/App/App.xcodeproj)) hazırdır; `AppDelegate.swift` içinde `isIdleTimerDisabled = true` ile iPhone ekranı antrenman sırasında kapanmaz ve `AppIcon.appiconset` opak Apple ikonlarıyla doldurulmuştur.
-- Projeyi GitHub’a gönderdiğinizde [`.github/workflows/ios-build-and-pwa.yml`](./.github/workflows/ios-build-and-pwa.yml) otomatik olarak **GitHub Pages (HTTPS iPhone PWA)** ve **`Iron-Atlas-3D-iOS.ipa`** artefaktını üretir.
+2. **[`IPHONE_KURULUM.bat`](./IPHONE_KURULUM.bat)** dosyasına çift tıklayın; ekrandaki QR kodu iPhone kamerasıyla okutup Safari’de **Paylaş → Ana Ekrana Ekle** yapın.
 
 ---
 
-## 2. Android Telefona Kurulum (Çevrimdışı APK)
-- Proje kökündeki **[`Iron-Atlas-3D.apk`](./Iron-Atlas-3D.apk)** (~11.75 MB) dosyasını telefonunuza aktarıp dokunarak kurun.
-- Tüm 3B modeller (`muscles.glb` ve `skeleton.glb`) APK içine gömülüdür; **%100 çevrimdışı** çalışır.
-
----
-
-## 3. Windows Masaüstünde Çalıştırma
-- [`BASLAT.bat`](./BASLAT.bat) dosyasına çift tıklamanız yeterlidir (`http://localhost:5185` adresinde açılır).
+## 3. Android Telefona Kurulum (Çevrimdışı APK) & Windows
+- **Android APK:** [`Iron-Atlas-3D.apk`](./Iron-Atlas-3D.apk) (~11.75 MB, imzalı ve %100 çevrimdışı).
+- **Windows:** [`BASLAT.bat`](./BASLAT.bat) dosyasına çift tıklayın (`http://localhost:5185`).
+- **Native iOS Xcode Projesi:** [`ios/App/App.xcodeproj`](./ios/App/App.xcodeproj) ve macOS `.ipa` hattı [`.github/workflows/build-ios-ipa.yml`](./.github/workflows/build-ios-ipa.yml).
 
 ---
 

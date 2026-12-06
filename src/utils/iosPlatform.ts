@@ -77,6 +77,14 @@ export function playIronTone(
   }
 }
 
+export const PUBLIC_HTTPS_URL =
+  'https://y1g1th.github.io/kettlebell-anatomy-atlas/';
+
+export function isInAppBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /WhatsApp|Instagram|FBAN|FBAV|Line/i.test(navigator.userAgent || '');
+}
+
 export function isIosDevice(): boolean {
   if (typeof navigator === 'undefined') return false;
   const ua = navigator.userAgent || '';

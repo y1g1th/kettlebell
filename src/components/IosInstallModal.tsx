@@ -6,6 +6,8 @@ import {
   ChevronUp,
   Copy,
   Check,
+  Globe,
+  MessageCircle,
   QrCode,
   Share,
   Smartphone,
@@ -13,7 +15,12 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
-import { isIosDevice, isStandaloneApp } from '../utils/iosPlatform';
+import {
+  PUBLIC_HTTPS_URL,
+  isInAppBrowser,
+  isIosDevice,
+  isStandaloneApp,
+} from '../utils/iosPlatform';
 
 interface IosInstallModalProps {
   open: boolean;
@@ -30,8 +37,9 @@ export const IosInstallModal: React.FC<IosInstallModalProps> = ({
   open,
   onClose,
 }) => {
-  const [urls, setUrls] = useState<string[]>([]);
-  const [selectedUrl, setSelectedUrl] = useState<string>(
+  const [linkMode, setLinkMode] = useState<'public' | 'lan'>('public');
+  const [lanUrls, setLanUrls] = useState<string[]>([]);
+  const [selectedLanUrl, setSelectedLanUrl] = useState<string>(
     typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5186'
   );
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
@@ -40,6 +48,17 @@ export const IosInstallModal: React.FC<IosInstallModalProps> = ({
 
   const onIos = isIosDevice();
   const standalone = isStandaloneApp();
+  const inAppBrowser = isInAppBrowser();
+
+  const hostedPublicUrl =
+    typeof window !== 'undefined' &&
+    window.location.protocol === 'https:' &&
+    !window.location.hostname.includes('localhost')
+      ? `${window.location.origin}${window.location.pathname}`
+      : PUBLIC_HTTPS_URL;
+
+  const activeShareUrl =
+    linkMode === 'public' ? hostedPublicUrl : selectedLanUrl;
 
   useEffect(() => {
     if (!open) return;
@@ -50,12 +69,12 @@ export const IosInstallModal: React.FC<IosInstallModalProps> = ({
       .then((data: LanInfoResponse | null) => {
         if (cancelled || !data) return;
         if (Array.isArray(data.urls) && data.urls.length > 0) {
-          setUrls(data.urls);
-          setSelectedUrl(data.primaryUrl || data.urls[0]);
+          setLanUrls(data.urls);
+          setSelectedLanUrl(data.primaryUrl || data.urls[0]);
         }
       })
       .catch(() => {
-        // Static/Capacitor mode: keep current origin
+        // Static / GitHub Pages mode
       });
 
     return () => {
@@ -64,9 +83,9 @@ export const IosInstallModal: React.FC<IosInstallModalProps> = ({
   }, [open]);
 
   useEffect(() => {
-    if (!open || !selectedUrl) return;
+    if (!open || !activeShareUrl) return;
     let cancelled = false;
-    QRCode.toDataURL(selectedUrl, {
+    QRCode.toDataURL(activeShareUrl, {
       width: 240,
       margin: 2,
       color: {
@@ -81,18 +100,20 @@ export const IosInstallModal: React.FC<IosInstallModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [open, selectedUrl]);
+  }, [open, activeShareUrl]);
 
   if (!open) return null;
 
-  const isLocalhostOnly =
-    selectedUrl.includes('localhost') || selectedUrl.includes('127.0.0.1');
-
   const handleCopy = () => {
-    navigator.clipboard?.writeText(selectedUrl).catch(() => undefined);
+    navigator.clipboard?.writeText(activeShareUrl).catch(() => undefined);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
+
+  const whatsappText = encodeURIComponent(
+    `🏋️ IRON ATLAS 3D — Gerçek 3B İnsan Anatomisi & Kettlebell Oda Antrenörü (iPhone / Android / Web):\n${activeShareUrl}`
+  );
+  const whatsappShareHref = `https://wa.me/?text=${whatsappText}`;
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
@@ -105,10 +126,10 @@ export const IosInstallModal: React.FC<IosInstallModalProps> = ({
             </div>
             <div>
               <h2 className="text-sm sm:text-base font-extrabold text-white">
-                iPhone Uygulaması Kurulumu (iOS)
+                iPhone Uygulaması &amp; WhatsApp Link Paylaşımı
               </h2>
               <p className="text-[11px] text-slate-400">
-                Tam ekran, Dynamic Island uyumlu ve çevrimdışı iPhone uygulaması
+                WhatsApp’tan gönder, herkes iPhone’da anında ve tam ekran çalıştırsın
               </p>
             </div>
           </div>
@@ -135,6 +156,16 @@ export const IosInstallModal: React.FC<IosInstallModalProps> = ({
                 </p>
               </div>
             </div>
+          ) : onIos && inAppBrowser ? (
+            <div className="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 space-y-2">
+              <div className="text-sm font-extrabold text-emerald-300">
+                ✅ Uygulama Doğrudan WhatsApp İçinden Çalışıyor!
+              </div>
+              <p className="text-xs text-slate-200 leading-relaxed">
+                Uygulama şu an doğrudan WhatsApp içinden tam performansla çalışıyor! İstersen ana ekranına kalıcı uygulama ikonu olarak eklemek için sağ alttaki{' '}
+                <strong>Safari (🧭)</strong> simgesine dokunup <strong>Paylaş (↑) → Ana Ekrana Ekle</strong> seçebilirsin.
+              </p>
+            </div>
           ) : onIos ? (
             <div className="p-4 rounded-2xl bg-gradient-to-br from-sky-500/15 to-orange-500/15 border border-sky-400/40 space-y-3">
               <div className="text-sm font-extrabold text-white">
@@ -154,7 +185,7 @@ export const IosInstallModal: React.FC<IosInstallModalProps> = ({
                     2
                   </span>
                   <span>
-                    Menüyü hafifçe aşağı kaydır ve <strong className="text-orange-300">&ldquo;Ana Ekrana Ekle&rdquo; (Add to Home Screen)</strong> seçeneğine dokun.
+                    Menüyü aşağı kaydır ve <strong className="text-orange-300">&ldquo;Ana Ekrana Ekle&rdquo; (Add to Home Screen)</strong> seçeneğine dokun.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
@@ -169,7 +200,33 @@ export const IosInstallModal: React.FC<IosInstallModalProps> = ({
             </div>
           ) : null}
 
-          {/* QR Code & Wi-Fi LAN Card */}
+          {/* Mode Switcher: Permanent WhatsApp HTTPS Link vs Local Room Wi-Fi */}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={() => setLinkMode('public')}
+              className={`py-2 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition ${
+                linkMode === 'public'
+                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
+                  : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
+              }`}
+            >
+              <Globe className="w-4 h-4" />
+              Kalıcı WhatsApp Linki (Önerilen)
+            </button>
+            <button
+              onClick={() => setLinkMode('lan')}
+              className={`py-2 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition ${
+                linkMode === 'lan'
+                  ? 'bg-orange-500/20 text-orange-300 border-orange-500/50'
+                  : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
+              }`}
+            >
+              <Wifi className="w-4 h-4" />
+              Ev İçi Wi-Fi Linki
+            </button>
+          </div>
+
+          {/* QR Code & Link Card */}
           <div className="p-4 rounded-2xl bg-slate-900/85 border border-slate-800 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
             <div className="sm:col-span-5 flex flex-col items-center justify-center">
               <div className="p-2.5 rounded-2xl bg-white shadow-xl">
@@ -186,68 +243,78 @@ export const IosInstallModal: React.FC<IosInstallModalProps> = ({
                 )}
               </div>
               <span className="text-[10px] text-slate-400 mt-2 text-center">
-                iPhone Kamerasını Bu QR Koda Tut
+                {linkMode === 'public'
+                  ? 'WhatsApp Linki QR Kodu'
+                  : 'iPhone Kamerasını Bu QR Koda Tut'}
               </span>
             </div>
 
             <div className="sm:col-span-7 space-y-3">
-              <div className="flex items-center gap-1.5 text-xs font-extrabold text-orange-300">
-                <Wifi className="w-4 h-4 text-orange-400" />
-                Aynı Wi-Fi Üzerinden 20 Saniyede Kur
-              </div>
-              <ol className="space-y-1.5 text-xs text-slate-300 leading-relaxed">
-                <li>1. Bilgisayarın ve iPhone’un aynı Wi-Fi ağında olsun.</li>
-                <li>
-                  2. Windows’ta <code className="px-1.5 py-0.5 rounded bg-slate-950 text-cyan-300">IPHONE_KURULUM.bat</code> dosyasını çalıştır ve iPhone kamerasıyla soldaki QR kodu okut.
-                </li>
-                <li>
-                  3. Safari’de açılınca <strong>Paylaş → Ana Ekrana Ekle</strong> yap. 177 kas &amp; 242 kemik önbelleğe alınır.
-                </li>
-              </ol>
-
-              {/* URL Switcher + Copy */}
-              <div className="space-y-1.5">
-                {urls.length > 1 && (
-                  <div className="flex flex-wrap gap-1">
-                    {urls.map((u) => (
-                      <button
-                        key={u}
-                        onClick={() => setSelectedUrl(u)}
-                        className={`px-2 py-0.5 rounded text-[10px] font-mono border ${
-                          selectedUrl === u
-                            ? 'bg-sky-500/20 text-sky-300 border-sky-400/50'
-                            : 'bg-slate-950 text-slate-400 border-slate-800'
-                        }`}
-                      >
-                        {u.replace('http://', '')}
-                      </button>
-                    ))}
+              {linkMode === 'public' ? (
+                <>
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-300">
+                    <Globe className="w-4 h-4 text-emerald-400" />
+                    Kalıcı HTTPS Linki (WhatsApp ile Herkese Gönder)
                   </div>
-                )}
-
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    readOnly
-                    value={selectedUrl}
-                    className="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-cyan-300 select-all"
-                  />
-                  <button
-                    onClick={handleCopy}
-                    className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1"
-                  >
-                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                    {copied ? 'Kopyalandı' : 'Kopyala'}
-                  </button>
-                </div>
-
-                {isLocalhostOnly && (
-                  <p className="text-[10px] text-amber-300">
-                    Not: Şu an localhost üzerinden bakıyorsun. iPhone’dan açmak için klasördeki{' '}
-                    <strong>IPHONE_KURULUM.bat</strong> dosyasını çalıştır; Wi-Fi IP adresin otomatik QR koda dönüşür.
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Bu linki WhatsApp’tan gönderdiğinde karşı tarafın iPhone’unda doğrudan açılır; <strong>Paylaş → Ana Ekrana Ekle</strong> ile tam ekran uygulamaya dönüşür ve çevrimdışı çalışır.
                   </p>
-                )}
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-orange-300">
+                    <Wifi className="w-4 h-4 text-orange-400" />
+                    Aynı Wi-Fi Üzerinden Anında Aç
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Windows’ta <code className="px-1.5 py-0.5 rounded bg-slate-950 text-cyan-300">IPHONE_KURULUM.bat</code> dosyasını çalıştırıp aynı Wi-Fi’deki iPhone kamerasıyla QR kodu okut.
+                  </p>
+                </>
+              )}
+
+              {linkMode === 'lan' && lanUrls.length > 1 && (
+                <div className="flex flex-wrap gap-1">
+                  {lanUrls.map((u) => (
+                    <button
+                      key={u}
+                      onClick={() => setSelectedLanUrl(u)}
+                      className={`px-2 py-0.5 rounded text-[10px] font-mono border ${
+                        selectedLanUrl === u
+                          ? 'bg-sky-500/20 text-sky-300 border-sky-400/50'
+                          : 'bg-slate-950 text-slate-400 border-slate-800'
+                      }`}
+                    >
+                      {u.replace('http://', '')}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  readOnly
+                  value={activeShareUrl}
+                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-cyan-300 select-all"
+                />
+                <button
+                  onClick={handleCopy}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1 shrink-0"
+                >
+                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied ? 'Kopyalandı' : 'Kopyala'}
+                </button>
               </div>
+
+              <a
+                href={whatsappShareHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 text-slate-950 font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition"
+              >
+                <MessageCircle className="w-4 h-4" />
+                WhatsApp ile Paylaş
+              </a>
             </div>
           </div>
 
@@ -259,21 +326,18 @@ export const IosInstallModal: React.FC<IosInstallModalProps> = ({
             >
               <span className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-cyan-400" />
-                Native Xcode Projesi (ios/) &amp; Otomatik .ipa Paketi (GitHub Actions)
+                GitHub Pages Yayını &amp; Native .ipa Hattı
               </span>
               {advancedOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             </button>
             {advancedOpen && (
               <div className="px-4 pb-4 space-y-2 text-[11px] text-slate-300 leading-relaxed border-t border-slate-800/80 pt-3">
-                <p>
-                  Apple politikaları gereği imzalı <code className="text-orange-300">.ipa</code> dosyaları yalnızca macOS / Xcode üzerinde derlenebilir. Ancak senin için projenin içine tam teşekküllü:
-                </p>
                 <ul className="list-disc list-inside space-y-1 text-slate-300">
                   <li>
-                    <strong>Native Capacitor iOS Projesi (<code className="text-cyan-300">ios/App/App.xcodeproj</code>):</strong> Ekran uyanık tutma (<code className="text-cyan-300">isIdleTimerDisabled = true</code>) ve opak Apple ikonlarıyla hazır.
+                    <strong>Kalıcı HTTPS Yayın (<code className="text-cyan-300">deploy-iphone-pwa.yml</code>):</strong> GitHub Desktop’ta <em>Publish repository</em> yaptıktan sonra Repo Settings → Pages altından Source = <strong>GitHub Actions</strong> seçtiğinde 30 sn içinde kalıcı link yayına girer.
                   </li>
                   <li>
-                    <strong>Otomatik macOS Build Hattı (<code className="text-cyan-300">.github/workflows/ios-build-and-pwa.yml</code>):</strong> Projeyi GitHub’a gönderdiğinde hem kalıcı bir <strong>HTTPS Çevrimdışı iPhone Web Uygulaması</strong> (GitHub Pages) hem de Sideloadly / AltStore ile yüklenebilen <strong><code className="text-orange-300">Iron-Atlas-3D-iOS.ipa</code></strong> artefaktını otomatik üretir.
+                    <strong>Native Xcode &amp; .ipa (<code className="text-cyan-300">build-ios-ipa.yml</code>):</strong> Actions sekmesinden Sideloadly / AltStore ile yüklenebilen <strong><code className="text-orange-300">Iron-Atlas-3D-iOS.ipa</code></strong> paketini otomatik üretir.
                   </li>
                 </ul>
               </div>
