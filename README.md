@@ -1,20 +1,33 @@
-# IRON ATLAS 3D — Gerçek Anatomi & Kettlebell Oda Antrenörü (Web + Çevrimdışı Android APK)
+# IRON ATLAS 3D — Gerçek Anatomi & Kettlebell Oda Antrenörü (iPhone + Android APK + Windows)
 
-**IRON ATLAS 3D**, gerçek BT/anatomi kaynaklı **419 adet 3B yapı (177 kas & tendon + 242 kemik, kıkırdak ve omur diski)** üzerinden hedef kas grubunu seçip o kası **Kettlebell** ile odanızda nasıl doğru, güvenli ve kademeli gelişimle çalıştıracağınızı gösteren hem **Windows Web Stüdyosu** hem de **%100 Çevrimdışı Android APK (`Iron-Atlas-3D.apk`)** uygulamasıdır.
+**IRON ATLAS 3D**, gerçek BT/anatomi kaynaklı **419 adet 3B yapı (177 kas & tendon + 242 kemik, kıkırdak ve omur diski)** üzerinden hedef kas grubunu seçip o kası **Kettlebell** ile odanızda nasıl doğru, güvenli ve kademeli gelişimle çalıştıracağınızı gösteren **iPhone (iOS)**, **Android APK** ve **Windows** uyumlu etkileşimli antrenör stüdyosudur.
 
-## 1. Android Telefona Kurulum (Çevrimdışı APK)
-- Proje kökündeki **[`Iron-Atlas-3D.apk`](./Iron-Atlas-3D.apk)** (~11.75 MB) dosyasını telefonunuza aktarıp (USB / Google Drive / WhatsApp / Dosya Yöneticisi) dokunarak kurun.
-- Tüm 3B modeller (`muscles.glb` ve `skeleton.glb`) APK içine gömülüdür; **internet bağlantısı olmadan %100 çevrimdışı** çalışır.
-- Android'de `FLAG_KEEP_SCREEN_ON` ve Web Wake-Lock desteğiyle antrenman boyunca ekran kapanmaz.
+---
 
-## 2. Windows Masaüstünde Çalıştırma
-- Proje klasöründeki [`BASLAT.bat`](./BASLAT.bat) dosyasına çift tıklamanız yeterlidir (`http://localhost:5185` adresinde açılır) veya terminalden `npm.cmd run dev` çalıştırabilirsiniz.
+## 1. iPhone’a Kurulum (20 Saniyede Tam Ekran Uygulama)
 
-## 3. 6 Kişilik Uzman Heyeti Tarafından Tasarlanan Oda Antrenörü Özellikleri
-- **Kişisel Kettlebell Envanteri & Akıllı Program:** Odanızda bulunan kiloları (`8–32 kg`) seçin; **Koç Viktor** son 7 günde az çalıştığınız kas gruplarını tespit edip size özel `15 / 25 / 35 dk` program üretsin.
-- **2 Metre Oda Görünürlüklü Tam Ekran Oynatıcı:** Dev geri sayım (`72px`), sesli demir gong ve geri sayım sinyalleri, nefes toparlanma rehberi ve canlı 3B hareket koçuyla telefonu 1–2 metre uzağa koyup çalışabilirsiniz.
-- **RPE Progresyon & Atlet Rütbesi:** Seans bitiminde zorluk derecesini seçin; kolay geçen hareketlere otomatik `+2 tekrar` kademeli yükleme tanımlansın, kaldırılan toplam tonaj (`kg`) ve günlük seri (`🔥`) kaydedilsin.
-- **Gerçek 3B BodyParts3D Anatomi & EMG Isı Haritası:** 177 kas ve 242 kemik üzerinde tıklayarak kas grubu seçebilir, *Yüzeyel Kasları Soy* ile derin kasları ortaya çıkarabilir ve her hareketin canlı EMG ısı haritasını izleyebilirsiniz.
+1. Bilgisayarınız ile iPhone’unuzu aynı Wi-Fi ağına bağlayın.
+2. Proje klasöründeki **[`IPHONE_KURULUM.bat`](./IPHONE_KURULUM.bat)** dosyasına çift tıklayın (bilgisayarda QR kodu penceresi açılır).
+3. iPhone’unuzun **Kamera** uygulamasıyla ekrandaki QR kodu okutup bağlantıyı Safari’de açın.
+4. Safari alt çubuğundan **Paylaş (`↑`) → "Ana Ekrana Ekle"** seçeneğine dokunun.
+   - Uygulama iPhone ana ekranınıza özel Kettlebell ikonuyla eklenir, tarayıcı çubukları olmadan **tam ekran** açılır, Dynamic Island / güvenli alanlara uyum sağlar, sesi kilit açar, antrenman boyunca ekranı açık tutar ve **Service Worker (`sw.js`)** ile 3B anatomi modellerini çevrimdışı önbelleğe alır.
+
+### Native Xcode Projesi (`ios/`) & Otomatik `.ipa` (macOS / Sideloadly / GitHub Actions)
+- Proje içinde **Capacitor 6 Native iOS projesi** ([`ios/App/App.xcodeproj`](./ios/App/App.xcodeproj)) hazırdır; `AppDelegate.swift` içinde `isIdleTimerDisabled = true` ile iPhone ekranı antrenman sırasında kapanmaz ve `AppIcon.appiconset` opak Apple ikonlarıyla doldurulmuştur.
+- Projeyi GitHub’a gönderdiğinizde [`.github/workflows/ios-build-and-pwa.yml`](./.github/workflows/ios-build-and-pwa.yml) otomatik olarak **GitHub Pages (HTTPS iPhone PWA)** ve **`Iron-Atlas-3D-iOS.ipa`** artefaktını üretir.
+
+---
+
+## 2. Android Telefona Kurulum (Çevrimdışı APK)
+- Proje kökündeki **[`Iron-Atlas-3D.apk`](./Iron-Atlas-3D.apk)** (~11.75 MB) dosyasını telefonunuza aktarıp dokunarak kurun.
+- Tüm 3B modeller (`muscles.glb` ve `skeleton.glb`) APK içine gömülüdür; **%100 çevrimdışı** çalışır.
+
+---
+
+## 3. Windows Masaüstünde Çalıştırma
+- [`BASLAT.bat`](./BASLAT.bat) dosyasına çift tıklamanız yeterlidir (`http://localhost:5185` adresinde açılır).
+
+---
 
 ## Lisans & Atıf
 3B anatomik modeller **BodyParts3D (DBCLS)** (`CC BY-SA 2.1 Japan`) ve **OrganUI** (`muscles-3d` & `skeleton-3d`) açık kaynak projelerinden türetilmiştir. Detaylar için [`public/models/ATTRIBUTION.md`](./public/models/ATTRIBUTION.md) dosyasına bakınız.

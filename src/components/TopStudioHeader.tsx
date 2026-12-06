@@ -10,6 +10,7 @@ import {
   Loader2,
   AlertCircle,
   Play,
+  Smartphone,
   Users,
   TrendingUp,
 } from 'lucide-react';
@@ -36,6 +37,7 @@ interface TopStudioHeaderProps {
   onStartRoomWorkout: () => void;
   onOpenProgress: () => void;
   onOpenCouncil: () => void;
+  onOpenIosInstall: () => void;
   onSelectMuscleGroupFromSearch: (
     group: MuscleGroupRecord,
     structure?: AnatomyStructureRecord
@@ -55,6 +57,7 @@ export const TopStudioHeader: React.FC<TopStudioHeaderProps> = ({
   onStartRoomWorkout,
   onOpenProgress,
   onOpenCouncil,
+  onOpenIosInstall,
   onSelectMuscleGroupFromSearch,
   onSelectExerciseFromSearch,
 }) => {
@@ -331,6 +334,15 @@ export const TopStudioHeader: React.FC<TopStudioHeaderProps> = ({
               </button>
 
               <button
+                onClick={onOpenIosInstall}
+                className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-sky-500/40 text-xs font-bold text-sky-300 flex items-center gap-1.5"
+                title="iPhone Kurulum & QR Kodu"
+              >
+                <Smartphone className="w-3.5 h-3.5" />
+                <span>iPhone</span>
+              </button>
+
+              <button
                 onClick={onOpenWorkoutModal}
                 className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-bold text-xs"
               >
@@ -351,6 +363,13 @@ export const TopStudioHeader: React.FC<TopStudioHeaderProps> = ({
             </>
           ) : (
             <>
+              <button
+                onClick={onOpenIosInstall}
+                className="p-2 rounded-xl bg-slate-900 border border-sky-500/40 text-sky-300"
+                aria-label="iPhone Kurulum"
+              >
+                <Smartphone className="w-4 h-4" />
+              </button>
               <button
                 onClick={() => setMobileSearchOpen((s) => !s)}
                 className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300"

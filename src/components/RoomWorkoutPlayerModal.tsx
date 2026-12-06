@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Dumbbell,
@@ -27,6 +27,7 @@ import {
   parseBaseReps,
   recommendWeightForExercise,
 } from '../data/progressionEngine';
+import { acquireRoomWakeLock, playIronTone } from '../utils/iosPlatform';
 import { KettlebellMotionStage } from './KettlebellMotionStage';
 
 interface RoomWorkoutPlayerModalProps {
@@ -51,27 +52,7 @@ interface GuidedStep {
 }
 
 function playRoomTone(freq: number, durationMs: number, volume: number, enabled: boolean): void {
-  if (!enabled) return;
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.value = freq;
-    gain.gain.setValueAtTime(volume, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + durationMs / 1000);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + durationMs / 1000);
-    setTimeout(() => void ctx.close().catch(() => undefined), durationMs + 150);
-  } catch {
-    // ignore Web Audio restriction
-  }
+  playIronTone(freq, durationMs, volume, enabled);
 }
 
 export const RoomWorkoutPlayerModal: React.FC<RoomWorkoutPlayerModalProps> = ({
@@ -93,7 +74,6 @@ export const RoomWorkoutPlayerModal: React.FC<RoomWorkoutPlayerModalProps> = ({
   const [emomRound, setEmomRound] = useState(1);
 
   const [savedLog, setSavedLog] = useState<CompletedWorkoutLog | null>(null);
-  const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
 
   const guidedSteps = useMemo<GuidedStep[]>(() => {
     const steps: GuidedStep[] = [];
@@ -125,30 +105,12 @@ export const RoomWorkoutPlayerModal: React.FC<RoomWorkoutPlayerModalProps> = ({
     playRoomTone(784, 240, 0.16, soundOn);
   }, [open]);
 
-  // Keep screen awake during room workout
+  // Keep screen awake during room workout (iOS Safari + Android)
   useEffect(() => {
     if (!open) return;
-    const acquireWakeLock = async () => {
-      try {
-        const nav = navigator as Navigator & {
-          wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
-        };
-        if (nav.wakeLock) {
-          wakeLockRef.current = await nav.wakeLock.request('screen');
-        }
-      } catch {
-        // Native Android FLAG_KEEP_SCREEN_ON also backs this up
-      }
-    };
-    void acquireWakeLock();
-    const onVis = () => {
-      if (document.visibilityState === 'visible') void acquireWakeLock();
-    };
-    document.addEventListener('visibilitychange', onVis);
+    const handle = acquireRoomWakeLock();
     return () => {
-      document.removeEventListener('visibilitychange', onVis);
-      void wakeLockRef.current?.release().catch(() => undefined);
-      wakeLockRef.current = null;
+      handle.release();
     };
   }, [open]);
 
@@ -278,7 +240,7 @@ export const RoomWorkoutPlayerModal: React.FC<RoomWorkoutPlayerModalProps> = ({
       : Math.min(100, emomRound * 10);
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#050811] text-slate-100 flex flex-col safe-pt safe-pb overflow-hidden">
+    <div className="fixed inset-0 z-50 app-dvh bg-[#050811] text-slate-100 flex flex-col safe-pt safe-pb overflow-hidden">
       {/* Top Room Header */}
       <div className="px-4 py-2.5 border-b border-slate-800/90 bg-slate-950/95 flex items-center justify-between gap-2 shrink-0">
         <div className="min-w-0">

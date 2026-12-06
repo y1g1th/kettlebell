@@ -1,0 +1,68 @@
+name: Build iOS IPA & Deploy iPhone Offline PWA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy-iphone-pwa:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  build-ios-ipa:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install npm dependencies & build web bundle
+        run: |
+          npm ci
+          npm run build
+      - name: Sync Capacitor iOS & install CocoaPods
+        run: |
+          npx cap sync ios
+          cd ios/App && pod install
+      - name: Build unsigned iOS Release .app & package Iron-Atlas-3D-iOS.ipa
+        run: |
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build_ios \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          mkdir -p Payload
+          cp -R build_ios/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry Iron-Atlas-3D-iOS.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Iron-Atlas-3D-iOS-IPA
+          path: Iron-Atlas-3D-iOS.ipa

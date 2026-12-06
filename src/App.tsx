@@ -45,6 +45,8 @@ import { KettlebellCoachPanel } from './components/KettlebellCoachPanel';
 import { WorkoutBuilderModal } from './components/WorkoutBuilderModal';
 import { RoomWorkoutPlayerModal } from './components/RoomWorkoutPlayerModal';
 import { ProgressionAndCouncilModal } from './components/ProgressionAndCouncilModal';
+import { IosInstallModal } from './components/IosInstallModal';
+import { initIosAudioUnlock } from './utils/iosPlatform';
 
 const WORKOUT_STORAGE_KEY = 'iron_atlas_workout_v1';
 const PROFILE_STORAGE_KEY = 'iron_atlas_profile_v1';
@@ -148,6 +150,17 @@ export const App: React.FC = () => {
   const [roomPlayerOpen, setRoomPlayerOpen] = useState(false);
   const [progressModalOpen, setProgressModalOpen] = useState(false);
   const [progressSubTab, setProgressSubTab] = useState<'progress' | 'council'>('progress');
+  const [iosModalOpen, setIosModalOpen] = useState<boolean>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('iphone') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    initIosAudioUnlock();
+  }, []);
 
   // Track responsive breakpoint
   useEffect(() => {
@@ -354,7 +367,7 @@ export const App: React.FC = () => {
   const isPeelingSuperficial = layers.superficialMusclesOpacity < 0.25;
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#050811] text-slate-100 overflow-hidden select-none">
+    <div className="app-dvh w-screen flex flex-col bg-[#050811] text-slate-100 overflow-hidden select-none">
       <TopStudioHeader
         isDesktop={isDesktop}
         loadState={loadState}
@@ -373,6 +386,7 @@ export const App: React.FC = () => {
           setProgressSubTab('council');
           setProgressModalOpen(true);
         }}
+        onOpenIosInstall={() => setIosModalOpen(true)}
         onSelectMuscleGroupFromSearch={handleSelectFromSearch}
         onSelectExerciseFromSearch={handleSelectExerciseFromSearch}
       />
@@ -730,6 +744,11 @@ export const App: React.FC = () => {
         progression={progression}
         onClose={() => setRoomPlayerOpen(false)}
         onCompleteWorkout={handleCompleteRoomWorkout}
+      />
+
+      <IosInstallModal
+        open={iosModalOpen}
+        onClose={() => setIosModalOpen(false)}
       />
     </div>
   );
