@@ -6,11 +6,11 @@
 
 ## 1. Kalıcı WhatsApp / İnternet Linki ile iPhone’a Gönderme (GitHub Pages)
 
-- **Kalıcı HTTPS Linki:** **`https://y1g1th.github.io/kettlebell-anatomy-atlas/`**
+- **Kalıcı HTTPS Linki:** **`https://y1g1th.github.io/kettlebell/`**
 - Bu linki WhatsApp’tan paylaştığınızda herkes doğrudan iPhone’unda açabilir; Safari’de **Paylaş (`↑`) → "Ana Ekrana Ekle"** ile tam ekran uygulama ikonu olarak kaydedip **çevrimdışı** kullanabilir.
-- **Yayına Alma (2 Adım):**
-  1. **GitHub Desktop**’ta **Publish repository** butonuna basın (*"Keep this code private"* kutusunun **işaretsiz** olduğundan emin olun).
-  2. GitHub depo sayfasında **Settings → Pages → Build and deployment → Source** altından **GitHub Actions** seçin (~30–45 sn içinde [`.github/workflows/deploy-iphone-pwa.yml`](./.github/workflows/deploy-iphone-pwa.yml) yayını açar).
+- **Yayına Alma:**
+  1. **GitHub Desktop**’ta **Push origin** butonuna basın (`y1g1th/kettlebell` deposuna gönderir).
+  2. GitHub depo sayfasında (`https://github.com/y1g1th/kettlebell/settings/pages`) **Build and deployment → Source** altından **GitHub Actions** seçin (~30–45 sn içinde [`.github/workflows/deploy-iphone-pwa.yml`](./.github/workflows/deploy-iphone-pwa.yml) yayını açar).
 
 ---
 
