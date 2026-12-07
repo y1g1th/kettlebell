@@ -1,4 +1,4 @@
-const CACHE_NAME = 'iron-atlas-3d-ios-v1';
+const CACHE_NAME = 'iron-atlas-3d-ios-v2';
 
 const PRECACHE_URLS = [
   './',

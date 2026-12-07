@@ -1,19 +1,14 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   Dumbbell,
-  Eye,
-  Flame,
-  Layers,
+  ListChecks,
   Play,
-  TrendingUp,
-  Zap,
 } from 'lucide-react';
 import {
   AnatomyStructureRecord,
   CameraPresetId,
   KettlebellExercise,
   LayerVisibilityConfig,
-  MobileTabId,
   MuscleGroupId,
   MuscleGroupRecord,
   ProgressionState,
@@ -106,17 +101,22 @@ function loadSavedProgression(): ProgressionState {
   };
 }
 
+type MobilePane = 'program' | 'exercise';
+type MobileStageView = 'motion' | 'anatomy';
+
 export const App: React.FC = () => {
   const viewportRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<AtlasSceneManager | null>(null);
 
   const [isDesktop, setIsDesktop] = useState<boolean>(() => window.innerWidth >= 1024);
-  const [mobileTab, setMobileTab] = useState<MobileTabId>('atlas');
+  const [mobilePane, setMobilePane] = useState<MobilePane>('program');
+  const [mobileStageView, setMobileStageView] = useState<MobileStageView>('motion');
+  const [showAdvancedDissection, setShowAdvancedDissection] = useState(false);
 
   const [loadState, setLoadState] = useState<ModelLoadState>('loading');
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [visualMode, setVisualMode] = useState<VisualMode>('explorer');
+  const [visualMode, setVisualMode] = useState<VisualMode>('heatmap');
   const [selectedGroupId, setSelectedGroupId] = useState<MuscleGroupId>('glutes');
   const [clickedStructure, setClickedStructure] =
     useState<AnatomyStructureRecord | null>(null);
@@ -127,7 +127,6 @@ export const App: React.FC = () => {
   const [activeExercise, setActiveExercise] = useState<KettlebellExercise>(
     KETTLEBELL_EXERCISES[0]
   );
-  const [coachTab, setCoachTab] = useState<'exercises' | 'coach' | 'anatomy'>('exercises');
 
   const [autoRotate, setAutoRotate] = useState(false);
   const [layers, setLayers] = useState<LayerVisibilityConfig>({
@@ -195,7 +194,7 @@ export const App: React.FC = () => {
     }
   }, [progression]);
 
-  // Initialize 3D Real Anatomy Scene
+  // Initialize 3D Real Anatomy Scene (kept mounted cleanly so GLB models never reload)
   useEffect(() => {
     if (!viewportRef.current) return;
     const manager = new AtlasSceneManager(viewportRef.current, {
@@ -223,39 +222,55 @@ export const App: React.FC = () => {
     });
     sceneRef.current = manager;
     manager.setWorkoutItems(workoutItems);
+    manager.setActiveExercise(activeExercise);
+    manager.setVisualMode('heatmap');
     return () => {
       manager.dispose();
       sceneRef.current = null;
     };
   }, []);
 
+  const atlasVisible = !roomPlayerOpen && (isDesktop || (mobilePane === 'exercise' && mobileStageView === 'anatomy'));
+  const motionVisible = !roomPlayerOpen && (isDesktop || (mobilePane === 'exercise' && mobileStageView === 'motion'));
+
   // Pause background 3D anatomy render when hidden on mobile or during full-screen Room Player
   useEffect(() => {
-    const atlasHidden = (!isDesktop && mobileTab !== 'atlas') || roomPlayerOpen;
-    sceneRef.current?.setPaused(atlasHidden);
-  }, [isDesktop, mobileTab, roomPlayerOpen]);
+    sceneRef.current?.setPaused(!atlasVisible);
+    if (atlasVisible) {
+      requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+    }
+  }, [atlasVisible]);
 
-  const handleSelectGroup = useCallback((groupId: MuscleGroupId) => {
-    setSelectedGroupId(groupId);
-    setClickedStructure(null);
-    setIsolatedStructureId(null);
-    setSelectedBone(null);
-    setVisualMode('explorer');
-    const list = getExercisesForMuscleGroup(groupId);
-    if (list.length > 0) setActiveExercise(list[0]);
-    sceneRef.current?.setVisualMode('explorer');
-    sceneRef.current?.setSelectedMuscleGroup(groupId, null, true);
-  }, []);
+  const handleSelectGroup = useCallback(
+    (groupId: MuscleGroupId) => {
+      setSelectedGroupId(groupId);
+      setClickedStructure(null);
+      setIsolatedStructureId(null);
+      setSelectedBone(null);
+      setVisualMode('explorer');
+      const list = getExercisesForMuscleGroup(groupId);
+      if (list.length > 0) setActiveExercise(list[0]);
+      sceneRef.current?.setVisualMode('explorer');
+      sceneRef.current?.setSelectedMuscleGroup(groupId, null, true);
+      if (!isDesktop) {
+        setMobilePane('exercise');
+      }
+    },
+    [isDesktop]
+  );
 
   const handleSelectExercise = useCallback(
     (ex: KettlebellExercise, jumpToCoach = false) => {
+      const primary =
+        ex.muscleActivation.find((m) => m.role === 'primary') ?? ex.muscleActivation[0];
+      if (primary) setSelectedGroupId(primary.groupId);
       setActiveExercise(ex);
       setVisualMode('heatmap');
       sceneRef.current?.setActiveExercise(ex);
       sceneRef.current?.setVisualMode('heatmap');
-      if (jumpToCoach) {
-        setCoachTab('coach');
-        if (!isDesktop) setMobileTab('coach');
+      if (jumpToCoach && !isDesktop) {
+        setMobilePane('exercise');
+        setMobileStageView('motion');
       }
     },
     [isDesktop]
@@ -268,8 +283,12 @@ export const App: React.FC = () => {
         sceneRef.current?.setActiveExercise(activeExercise);
       }
       sceneRef.current?.setVisualMode(mode);
+      if (!isDesktop) {
+        setMobilePane('exercise');
+        setMobileStageView('anatomy');
+      }
     },
-    [activeExercise]
+    [activeExercise, isDesktop]
   );
 
   const handleChangeLayers = useCallback((next: LayerVisibilityConfig) => {
@@ -313,27 +332,19 @@ export const App: React.FC = () => {
         structure ? structure.id : null,
         true
       );
-      if (!isDesktop) setMobileTab('atlas');
+      if (!isDesktop) {
+        setMobilePane('exercise');
+        setMobileStageView('anatomy');
+      }
     },
     [isDesktop]
   );
 
   const handleSelectExerciseFromSearch = useCallback(
     (ex: KettlebellExercise) => {
-      const primary =
-        ex.muscleActivation.find((m) => m.role === 'primary') ?? ex.muscleActivation[0];
-      if (primary) setSelectedGroupId(primary.groupId);
-      setActiveExercise(ex);
-      setVisualMode('heatmap');
-      setCoachTab('coach');
-      sceneRef.current?.setActiveExercise(ex);
-      sceneRef.current?.setVisualMode('heatmap');
-      if (primary) {
-        sceneRef.current?.setSelectedMuscleGroup(primary.groupId, null, true);
-      }
-      if (!isDesktop) setMobileTab('coach');
+      handleSelectExercise(ex, true);
     },
-    [isDesktop]
+    [handleSelectExercise]
   );
 
   const handleTrainTargetGroupInRoom = useCallback(
@@ -364,15 +375,15 @@ export const App: React.FC = () => {
   const selectedGroup = MUSCLE_GROUP_MAP.get(selectedGroupId) ?? MUSCLE_GROUPS[0];
   const streakDays = calculateStreakDays(progression.completedLogs);
   const rank = getAthleteRank(progression.xp);
-  const isPeelingSuperficial = layers.superficialMusclesOpacity < 0.25;
 
   return (
     <div className="app-dvh w-screen flex flex-col bg-[#050811] text-slate-100 overflow-hidden select-none">
       <TopStudioHeader
-        isDesktop={isDesktop}
         loadState={loadState}
         visualMode={visualMode}
         onChangeVisualMode={handleChangeVisualMode}
+        showAdvancedDissection={showAdvancedDissection}
+        onToggleAdvancedDissection={() => setShowAdvancedDissection((v) => !v)}
         workoutCount={workoutItems.length}
         streakDays={streakDays}
         rankTitle={rank.titleTr}
@@ -391,324 +402,176 @@ export const App: React.FC = () => {
         onSelectExerciseFromSearch={handleSelectExerciseFromSearch}
       />
 
-      {/* Main Content Area */}
+      {/* Main Content Area: Calm Focus Mode */}
       <main className="flex-1 flex min-h-0 overflow-hidden relative">
-        {/* Desktop Left Sidebar */}
-        {isDesktop && (
+        {/* Left Navigator (Programım | Kas Seç) */}
+        {(isDesktop || mobilePane === 'program') && (
           <MuscleNavigatorSidebar
             selectedGroupId={selectedGroupId}
             onSelectGroup={handleSelectGroup}
             layers={layers}
             onChangeLayers={handleChangeLayers}
+            workoutItems={workoutItems}
+            activeExerciseId={activeExercise.id}
+            onSelectExercise={handleSelectExercise}
+            onOpenWorkoutModal={() => setWorkoutModalOpen(true)}
+            onStartRoomWorkout={() => setRoomPlayerOpen(true)}
+            showAdvancedDissection={showAdvancedDissection}
+            fullWidthMobile={!isDesktop}
           />
         )}
 
-        {/* 3D Real Anatomy Viewport (Desktop Center OR Mobile Tab 1) */}
-        <section
-          className={`relative flex-1 min-w-0 h-full bg-[#050811] ${
-            isDesktop || mobileTab === 'atlas' ? 'block' : 'hidden'
+        {/* Right / Main Area: Desktop Anatomy + Coach OR Mobile 3B View Switch */}
+        <div
+          className={`flex-1 min-w-0 h-full flex flex-col overflow-hidden relative ${
+            isDesktop || mobilePane === 'exercise' ? 'flex' : 'hidden'
           }`}
         >
-          <div ref={viewportRef} className="w-full h-full" />
-
-          {/* Mobile Top Muscle Group Strip + Dissection Quick Pills */}
+          {/* Mobile Inline Switch: 3B Hareket | 3B Kas Haritası */}
           {!isDesktop && (
-            <div className="absolute top-2 left-2 right-2 z-20 space-y-1.5 pointer-events-none">
-              <div className="pointer-events-auto flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-                {MUSCLE_GROUPS.map((g) => {
-                  const active = g.id === selectedGroupId;
-                  return (
-                    <button
-                      key={g.id}
-                      onClick={() => handleSelectGroup(g.id)}
-                      className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap border flex items-center gap-1.5 shrink-0 backdrop-blur-md transition ${
-                        active
-                          ? 'bg-orange-500 text-slate-950 border-orange-400 shadow-lg'
-                          : 'bg-slate-950/80 text-slate-200 border-slate-800'
-                      }`}
-                    >
-                      <span
-                        className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: active ? '#050811' : g.accentHex }}
-                      />
-                      {g.nameTr.split(' (')[0]}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="pointer-events-auto flex items-center gap-1.5">
+            <div className="shrink-0 px-3 py-2 bg-slate-950/95 border-b border-slate-800/80 flex items-center gap-1.5 z-20">
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800 flex-1">
                 <button
-                  onClick={() =>
-                    handleChangeLayers({
-                      ...layers,
-                      superficialMusclesOpacity: isPeelingSuperficial ? 1 : 0.08,
-                      deepMusclesOpacity: 1,
-                    })
-                  }
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border backdrop-blur-md flex items-center gap-1 ${
-                    isPeelingSuperficial
-                      ? 'bg-cyan-500/25 text-cyan-200 border-cyan-400/50'
-                      : 'bg-slate-950/80 text-slate-300 border-slate-800'
+                  type="button"
+                  onClick={() => setMobileStageView('motion')}
+                  className={`py-1.5 px-2.5 rounded-lg text-xs font-bold transition ${
+                    mobileStageView === 'motion'
+                      ? 'bg-orange-500 text-slate-950 shadow'
+                      : 'text-slate-300'
                   }`}
                 >
-                  <Layers className="w-3 h-3" />
-                  {isPeelingSuperficial ? 'Yüzeyel Soyuldu' : 'Yüzeyel Soy'}
+                  🏋️ 3B Hareket
                 </button>
                 <button
-                  onClick={() =>
-                    handleChangeLayers({ ...layers, autoXrayFocus: !layers.autoXrayFocus })
-                  }
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border backdrop-blur-md flex items-center gap-1 ${
-                    layers.autoXrayFocus
-                      ? 'bg-orange-500/25 text-orange-200 border-orange-400/50'
-                      : 'bg-slate-950/80 text-slate-300 border-slate-800'
+                  type="button"
+                  onClick={() => setMobileStageView('anatomy')}
+                  className={`py-1.5 px-2.5 rounded-lg text-xs font-bold transition ${
+                    mobileStageView === 'anatomy'
+                      ? 'bg-gradient-to-r from-orange-500 to-rose-500 text-white shadow'
+                      : 'text-slate-300'
                   }`}
                 >
-                  <Eye className="w-3 h-3" />
-                  X-Ray
-                </button>
-                <button
-                  onClick={() =>
-                    handleChangeVisualMode(visualMode === 'heatmap' ? 'explorer' : 'heatmap')
-                  }
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border backdrop-blur-md flex items-center gap-1 ${
-                    visualMode === 'heatmap'
-                      ? 'bg-rose-500/30 text-rose-200 border-rose-400/60'
-                      : 'bg-slate-950/80 text-slate-300 border-slate-800'
-                  }`}
-                >
-                  <Flame className="w-3 h-3" />
-                  EMG
+                  🧬 3B Kas Haritası
                 </button>
               </div>
             </div>
           )}
 
-          {isDesktop && (
-            <ViewportHUD
-              hover={hoverPayload}
-              selectedBone={selectedBone}
-              visualMode={visualMode}
-              activeExercise={activeExercise}
-              autoRotate={autoRotate}
-              onToggleAutoRotate={() => {
-                const next = !autoRotate;
-                setAutoRotate(next);
-                sceneRef.current?.setAutoRotate(next);
-              }}
-              onCameraPreset={(p: CameraPresetId) => sceneRef.current?.setCameraPreset(p)}
-              onClearHeatmap={() => handleChangeVisualMode('explorer')}
-            />
-          )}
+          {/* Split Center Atlas + Right Coach (Desktop) / Stacked Layer (Mobile) */}
+          <div className="relative flex-1 min-h-0 flex overflow-hidden">
+            {/* 3D Anatomy Atlas Viewport (always mounted cleanly) */}
+            <section
+              className={
+                isDesktop
+                  ? 'relative flex-1 h-full min-w-0 bg-[#050811]'
+                  : `absolute inset-0 bg-[#050811] transition-opacity duration-150 ${
+                      mobileStageView === 'anatomy'
+                        ? 'opacity-100 z-10'
+                        : 'opacity-0 pointer-events-none -z-10'
+                    }`
+              }
+            >
+              <div ref={viewportRef} className="w-full h-full" />
 
-          {/* Mobile Bottom Selected Muscle Action Card */}
-          {!isDesktop && (
-            <div className="absolute bottom-2.5 left-2.5 right-2.5 z-20 p-3 rounded-2xl bg-slate-950/92 backdrop-blur-xl border border-orange-500/40 shadow-2xl space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-[10px] font-bold uppercase text-orange-400">
-                    {selectedGroup.zoneLabelTr} · {getExercisesForMuscleGroup(selectedGroup.id).length} Hareket
-                  </div>
-                  <div className="text-xs font-extrabold text-white truncate">
-                    {clickedStructure ? clickedStructure.turkishName : selectedGroup.nameTr}
+              <ViewportHUD
+                hover={hoverPayload}
+                selectedBone={selectedBone}
+                visualMode={visualMode}
+                activeExercise={activeExercise}
+                autoRotate={autoRotate}
+                showAdvancedDissection={showAdvancedDissection}
+                onToggleAutoRotate={() => {
+                  const next = !autoRotate;
+                  setAutoRotate(next);
+                  sceneRef.current?.setAutoRotate(next);
+                }}
+                onCameraPreset={(p: CameraPresetId) => sceneRef.current?.setCameraPreset(p)}
+                onClearHeatmap={() => handleChangeVisualMode('explorer')}
+              />
+
+              {loadState === 'loading' && (
+                <div className="absolute inset-0 z-30 bg-slate-950/75 backdrop-blur-md flex flex-col items-center justify-center gap-3">
+                  <div className="w-12 h-12 rounded-full border-4 border-orange-500/30 border-t-orange-500 animate-spin" />
+                  <div className="text-sm font-bold text-white text-center px-4">
+                    3B Anatomi Modelleri Hazırlanıyor...
                   </div>
                 </div>
-                <div className="flex gap-1 shrink-0">
-                  <button
-                    onClick={() => sceneRef.current?.setCameraPreset('anterior')}
-                    className="px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[10px] font-semibold text-slate-300"
-                  >
-                    Ön
-                  </button>
-                  <button
-                    onClick={() => sceneRef.current?.setCameraPreset('posterior')}
-                    className="px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[10px] font-semibold text-slate-300"
-                  >
-                    Arka
-                  </button>
+              )}
+
+              {loadState === 'error' && (
+                <div className="absolute inset-0 z-30 bg-slate-950/90 flex flex-col items-center justify-center p-6 text-center">
+                  <div className="text-rose-400 font-bold text-base">
+                    3B Anatomi Modelleri Yüklenemedi
+                  </div>
+                  <div className="text-xs text-slate-400 mt-1">{loadError}</div>
                 </div>
-              </div>
+              )}
+            </section>
 
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => {
-                    setCoachTab('exercises');
-                    setMobileTab('coach');
-                  }}
-                  className="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center justify-center gap-1.5"
-                >
-                  <Dumbbell className="w-3.5 h-3.5 text-orange-400" />
-                  Hareketleri Gör
-                </button>
-                <button
-                  onClick={() => handleTrainTargetGroupInRoom(selectedGroup.id)}
-                  className="py-2 px-3 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5"
-                >
-                  <Zap className="w-3.5 h-3.5" />
-                  Odada Çalıştır
-                </button>
-              </div>
-            </div>
-          )}
-
-          {loadState === 'loading' && (
-            <div className="absolute inset-0 z-30 bg-slate-950/75 backdrop-blur-md flex flex-col items-center justify-center gap-3">
-              <div className="w-12 h-12 rounded-full border-4 border-orange-500/30 border-t-orange-500 animate-spin" />
-              <div className="text-sm font-bold text-white text-center px-4">
-                Gerçek BodyParts3D Anatomi Modelleri Hazırlanıyor...
-              </div>
-              <div className="text-xs text-slate-400">
-                177 Kas &amp; Tendon + 242 Kemik Eșleştiriliyor
-              </div>
-            </div>
-          )}
-
-          {loadState === 'error' && (
-            <div className="absolute inset-0 z-30 bg-slate-950/90 flex flex-col items-center justify-center p-6 text-center">
-              <div className="text-rose-400 font-bold text-base">
-                3B Anatomi Modelleri Yüklenemedi
-              </div>
-              <div className="text-xs text-slate-400 mt-1">{loadError}</div>
-            </div>
-          )}
-        </section>
-
-        {/* Right Panel (Desktop) OR Mobile Tab 2 (Hareket Koçu) */}
-        {(isDesktop || mobileTab === 'coach') && (
-          <div className={isDesktop ? 'h-full flex' : 'w-full h-full flex flex-col'}>
-            {!isDesktop && (
-              <div className="px-3 py-2 bg-slate-950 border-b border-slate-800 flex gap-1.5 overflow-x-auto shrink-0">
-                {MUSCLE_GROUPS.map((g) => (
-                  <button
-                    key={g.id}
-                    onClick={() => handleSelectGroup(g.id)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap border shrink-0 ${
-                      g.id === selectedGroupId
-                        ? 'bg-orange-500 text-slate-950 border-orange-400'
-                        : 'bg-slate-900 text-slate-300 border-slate-800'
-                    }`}
-                  >
-                    {g.nameTr.split(' (')[0]}
-                  </button>
-                ))}
+            {/* Immediate 3D Kettlebell Motion Coach */}
+            {(isDesktop || mobileStageView === 'motion') && (
+              <div className={isDesktop ? 'h-full flex z-20' : 'w-full h-full flex z-20'}>
+                <KettlebellCoachPanel
+                  group={selectedGroup}
+                  clickedStructure={clickedStructure}
+                  isolatedStructureId={isolatedStructureId}
+                  activeExercise={activeExercise}
+                  workoutItems={workoutItems}
+                  profile={profile}
+                  isMobileFullWidth={!isDesktop}
+                  motionPaused={!motionVisible}
+                  onSelectExercise={handleSelectExercise}
+                  onAddToWorkout={handleAddToWorkout}
+                  onIsolateStructure={handleIsolateStructure}
+                  onRepPhaseChange={(t) => sceneRef.current?.setRepPhase(t)}
+                />
               </div>
             )}
-            <div className="flex-1 min-h-0 flex">
-              <KettlebellCoachPanel
-                group={selectedGroup}
-                clickedStructure={clickedStructure}
-                isolatedStructureId={isolatedStructureId}
-                activeExercise={activeExercise}
-                workoutItems={workoutItems}
-                profile={profile}
-                isMobileFullWidth={!isDesktop}
-                motionPaused={(!isDesktop && mobileTab !== 'coach') || roomPlayerOpen}
-                onSelectExercise={handleSelectExercise}
-                onAddToWorkout={handleAddToWorkout}
-                onIsolateStructure={handleIsolateStructure}
-                onRepPhaseChange={(t) => sceneRef.current?.setRepPhase(t)}
-                coachTab={coachTab}
-                onChangeCoachTab={setCoachTab}
-              />
-            </div>
           </div>
-        )}
-
-        {/* Mobile Tab 3: Oda Programım */}
-        {!isDesktop && mobileTab === 'room_workout' && (
-          <div className="w-full h-full overflow-hidden">
-            <WorkoutBuilderModal
-              open={true}
-              embedded={true}
-              items={workoutItems}
-              onUpdateItems={(next, title) => {
-                setWorkoutItems(next);
-                if (title) setWorkoutTitle(title);
-              }}
-              profile={profile}
-              onChangeProfile={setProfile}
-              progression={progression}
-              onPreviewExercise={(ex) => handleSelectExerciseFromSearch(ex)}
-              onShowVolumeHeatmap={() => {
-                handleChangeVisualMode('workout_volume');
-                setMobileTab('atlas');
-              }}
-              onStartRoomWorkout={() => setRoomPlayerOpen(true)}
-            />
-          </div>
-        )}
-
-        {/* Mobile Tab 4: Gelişim & Heyet */}
-        {!isDesktop && mobileTab === 'progress' && (
-          <div className="w-full h-full overflow-hidden">
-            <ProgressionAndCouncilModal
-              open={true}
-              embedded={true}
-              progression={progression}
-              onTrainNeglectedGroup={handleTrainTargetGroupInRoom}
-              onResetProgression={() =>
-                setProgression({ xp: 0, completedLogs: [], exerciseRepBonus: {} })
-              }
-            />
-          </div>
-        )}
+        </div>
       </main>
 
-      {/* Mobile Bottom 4-Tab Thumb Navigation */}
+      {/* Calm Mobile Bottom Navigation: Program & Kas | 3B Hareket | Başlat */}
       {!isDesktop && (
-        <nav className="safe-pb shrink-0 w-full border-t border-slate-800/90 bg-slate-950/95 backdrop-blur-xl px-1.5 pt-1.5 grid grid-cols-4 gap-1 z-30">
+        <nav className="safe-pb shrink-0 w-full border-t border-slate-800/90 bg-slate-950/95 backdrop-blur-xl px-2 pt-1.5 pb-1 grid grid-cols-3 gap-1.5 z-30">
           <button
-            onClick={() => setMobileTab('atlas')}
-            className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-bold gap-0.5 transition ${
-              mobileTab === 'atlas'
-                ? 'bg-orange-500/20 text-orange-300'
+            type="button"
+            onClick={() => setMobilePane('program')}
+            className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold gap-0.5 transition ${
+              mobilePane === 'program'
+                ? 'bg-orange-500/20 text-orange-300 border border-orange-500/35'
                 : 'text-slate-400'
             }`}
           >
-            <Eye className="w-4 h-4" />
-            <span>3B Atlas</span>
+            <ListChecks className="w-4 h-4" />
+            <span>Program &amp; Kas</span>
           </button>
 
           <button
-            onClick={() => setMobileTab('coach')}
-            className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-bold gap-0.5 transition ${
-              mobileTab === 'coach'
-                ? 'bg-orange-500/20 text-orange-300'
+            type="button"
+            onClick={() => setMobilePane('exercise')}
+            className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold gap-0.5 transition ${
+              mobilePane === 'exercise'
+                ? 'bg-orange-500/20 text-orange-300 border border-orange-500/35'
                 : 'text-slate-400'
             }`}
           >
             <Dumbbell className="w-4 h-4" />
-            <span>Hareket Koçu</span>
+            <span>3B Hareket</span>
           </button>
 
           <button
-            onClick={() => setMobileTab('room_workout')}
-            className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-bold gap-0.5 transition ${
-              mobileTab === 'room_workout'
-                ? 'bg-gradient-to-r from-orange-500/25 to-amber-500/20 text-orange-300'
-                : 'text-slate-400'
-            }`}
+            type="button"
+            onClick={() => setRoomPlayerOpen(true)}
+            className="flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-black gap-0.5 bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 shadow-lg shadow-orange-500/20"
           >
-            <Play className="w-4 h-4" />
-            <span>Oda Programı</span>
-          </button>
-
-          <button
-            onClick={() => setMobileTab('progress')}
-            className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-bold gap-0.5 transition ${
-              mobileTab === 'progress'
-                ? 'bg-cyan-500/20 text-cyan-300'
-                : 'text-slate-400'
-            }`}
-          >
-            <TrendingUp className="w-4 h-4" />
-            <span>Gelişim &amp; Heyet</span>
+            <Play className="w-4 h-4 fill-current" />
+            <span>Başlat</span>
           </button>
         </nav>
       )}
 
-      {/* Desktop Modals */}
+      {/* Modals (Accessible from Gelişmiş or Start CTA) */}
       <WorkoutBuilderModal
         open={workoutModalOpen}
         onClose={() => setWorkoutModalOpen(false)}
